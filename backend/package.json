@@ -1,0 +1,17 @@
+{
+  "name": "cerbos-generator-backend",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Backend: form -> Cerbos policy YAML + uji via `cerbos compile`",
+  "scripts": {
+    "dev": "node --watch src/index.ts",
+    "start": "node src/index.ts",
+    "test": "node --test src/generate.test.ts"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "express": "^5.1.0",
+    "yaml": "^2.8.1"
+  }
+}

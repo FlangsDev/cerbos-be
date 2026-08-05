@@ -1,0 +1,10 @@
+/* global reset + neobrutalism base */
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  font-family: "Space Grotesk", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  background: #FFE14D;
+  color: #111;
+  -webkit-font-smoothing: antialiased;
+}
+::selection { background: #111; color: #FFE14D; }

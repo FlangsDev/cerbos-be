@@ -1,0 +1,14 @@
+{
+  "name": "cerbos-generator",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Web generator policy Cerbos: pilih model (RBAC/GBAC/ABAC/PBAC) -> form -> YAML -> uji via cerbos compile",
+  "scripts": {
+    "setup": "npm --prefix backend install && npm --prefix frontend install",
+    "dev": "concurrently -n BE,FE -c blue,green \"npm --prefix backend run dev\" \"npm --prefix frontend start\"",
+    "test": "npm --prefix backend test"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.0"
+  }
+}

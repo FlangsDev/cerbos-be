@@ -1,0 +1,251 @@
+<header>
+  <div class="brand">
+    <span class="logo">CG</span>
+    <div>
+      <h1>Cerbos Policy Generator</h1>
+      <span class="sub">Pilih model → susun → generate YAML → uji lewat <code>cerbos compile</code></span>
+    </div>
+  </div>
+  <span class="ver">v1</span>
+</header>
+
+@if (loading()) { <div class="loadbar"></div> }
+
+<main>
+  <!-- 1. Pilih model -->
+  <section class="block">
+    <div class="stephead"><span class="stepnum">01</span><h2>Pilih model</h2></div>
+    <div class="cards">
+      @for (m of models; track m.id) {
+        <button class="card" [class.on]="model() === m.id" (click)="setModel(m.id)" type="button">
+          <span class="tag">{{ m.name }}</span>
+          <span class="desc">{{ m.desc }}</span>
+          @if (model() === m.id) { <span class="pick">✓ dipilih</span> }
+        </button>
+      }
+    </div>
+  </section>
+
+  <div class="grid">
+    <!-- 2. Form policy (per model) -->
+    <section class="block" [formGroup]="form">
+      <div class="stephead"><span class="stepnum">02</span><h2>Susun policy — <span class="hl">{{ model().toUpperCase() }}</span></h2></div>
+      <div class="row">
+        <label>Resource
+          <input formControlName="resource" placeholder="document" />
+        </label>
+        <label>Version
+          <input formControlName="version" placeholder="default" />
+        </label>
+        <label>Scope <small>(opsional — nama project/tenant)</small>
+          <input formControlName="scope" placeholder="acme.projectA" />
+        </label>
+        @if (needsBaseRole()) {
+          <label>Base role
+            <input formControlName="baseRole" placeholder="user" />
+            <small>role dasar yang wajib dimiliki principal (parentRoles)</small>
+          </label>
+        }
+      </div>
+
+      <h3>Rules</h3>
+      @for (r of rules.controls; track $index) {
+        <div class="rule" [formGroup]="$any(r)">
+          <span class="rtag">RULE {{ $index + 1 }}</span>
+          <div class="row">
+            <label>Actions <small>(pisah koma)</small>
+              <input formControlName="actions" placeholder="view, edit" />
+            </label>
+            <label>Effect
+              <select formControlName="effect">
+                <option value="EFFECT_ALLOW">ALLOW</option>
+                <option value="EFFECT_DENY">DENY</option>
+              </select>
+            </label>
+          </div>
+          <div class="row">
+            @if (needsRoles()) {
+              <label>Roles <small>{{ model() === 'abac' ? '(opsional, default *)' : '(pisah koma)' }}</small>
+                <input formControlName="roles" placeholder="editor, admin" />
+              </label>
+            }
+            @if (needsGroups()) {
+              <label>Groups <small>(pisah koma → derived roles)</small>
+                <input formControlName="groups" placeholder="engineering, hr" />
+              </label>
+            }
+          </div>
+          @if (needsCondition()) {
+            <label>Condition (CEL)
+              <input formControlName="condition" placeholder="request.resource.attr.owner == request.principal.id" />
+            </label>
+          }
+          @if (rules.length > 1) {
+            <button class="btn btn-del btn-sm" type="button" (click)="removeRule($index)">✕ hapus rule</button>
+          }
+        </div>
+      }
+      <button class="btn btn-ghost btn-sm" type="button" (click)="addRule()">+ tambah rule</button>
+
+      <div class="actions">
+        <button class="btn btn-primary" type="button" (click)="generate()" [disabled]="loading()">Generate YAML</button>
+      </div>
+    </section>
+
+    <!-- 3. Preview YAML -->
+    <section class="block">
+      <div class="stephead">
+        <span class="stepnum">03</span><h2>Policy YAML</h2>
+        @if (yaml()) {
+          <span class="tools">
+            <button class="btn btn-sm" type="button" (click)="copyYaml()">{{ copied() ? '✓ tersalin' : 'copy' }}</button>
+            <button class="btn btn-sm" type="button" (click)="download()">download</button>
+            <label class="dest">simpan ke
+              <select [value]="saveFolder()" (change)="saveFolder.set($any($event.target).value)">
+                <option value="">policies/ (root)</option>
+                @for (f of folders(); track f) { <option [value]="f">{{ f }}/</option> }
+              </select>
+            </label>
+            <button class="btn btn-sm" type="button" (click)="savePolicy()" [disabled]="loading()">simpan</button>
+          </span>
+        }
+      </div>
+      @if (saved(); as sv) {
+        <p class="muted">✓ Tersimpan di <code>{{ sv.dir }}</code> — {{ sv.files?.join(', ') }}</p>
+      }
+      @if (yaml()) {
+        <pre>{{ yaml() }}</pre>
+        @if (derivedYaml()) {
+          <h3>Derived roles</h3>
+          <pre>{{ derivedYaml() }}</pre>
+        }
+      } @else {
+        <div class="empty">
+          <span class="big">↯</span>
+          <p>Belum ada YAML.<br />Klik <b>Generate YAML</b> atau <b>Run Test</b>.</p>
+        </div>
+      }
+
+      <div class="stephead saved-head"><h3>Policy tersimpan</h3>
+        <span class="tools">
+          <button class="btn btn-sm" type="button" (click)="newFolder()">+ folder</button>
+          <button class="btn btn-sm" type="button" (click)="refresh()">refresh</button>
+        </span>
+      </div>
+      @if (tree().length) {
+        <ul class="tree">
+          @for (n of tree(); track n.type + ':' + n.path) {
+            <li class="tnode" [class.tfolder]="n.type === 'folder'" [style.padding-left.px]="8 + n.depth * 18">
+              @if (n.type === 'folder') {
+                <span class="ico">📁</span><code>{{ n.name }}</code>
+                <span class="tacts">
+                  <button class="btn btn-sm" type="button" (click)="newFolder(n.path)">+ subfolder</button>
+                  <button class="btn btn-sm" type="button" (click)="renameFolder(n.path)">rename</button>
+                  <button class="btn btn-del btn-sm" type="button" (click)="removeFolder(n.path)">hapus</button>
+                </span>
+              } @else {
+                <span class="ico">📄</span><code>{{ n.name }}</code>
+                <span class="tacts">
+                  <button class="btn btn-sm" type="button" (click)="viewFile(n.path)">lihat</button>
+                  <select class="mv" (change)="moveFile(n.path, $any($event.target).value); $any($event.target).value=''">
+                    <option value="" disabled selected>pindah ke…</option>
+                    <option value="">policies/ (root)</option>
+                    @for (f of folders(); track f) { <option [value]="f">{{ f }}/</option> }
+                  </select>
+                  <button class="btn btn-del btn-sm" type="button" (click)="removeFile(n.path)">hapus</button>
+                </span>
+              }
+            </li>
+          }
+        </ul>
+        <p class="muted">di <code>{{ policiesDir() }}</code></p>
+      } @else {
+        <p class="muted">Belum ada policy/folder. Klik <b>+ folder</b> atau <b>simpan</b> setelah generate.</p>
+      }
+    </section>
+  </div>
+
+  <!-- 4. Uji coba -->
+  <section class="block">
+    <div class="stephead"><span class="stepnum">04</span><h2>Uji coba</h2></div>
+    <p class="lead">Isi principal + resource + action + hasil yang diharapkan. Backend jalankan <code>cerbos compile</code> atas policy + test suite.</p>
+
+    @for (s of scenarios.controls; track $index) {
+      <div class="rule" [formGroup]="$any(s)">
+        <span class="rtag">SKENARIO {{ $index + 1 }}</span>
+        <div class="row">
+          <label>Nama <input formControlName="name" /></label>
+          <label>Principal ID <input formControlName="principalId" placeholder="alice" /></label>
+          <label>Action <input formControlName="action" placeholder="view" /></label>
+          <label>Expect
+            <select formControlName="expect">
+              <option value="EFFECT_ALLOW">ALLOW</option>
+              <option value="EFFECT_DENY">DENY</option>
+            </select>
+          </label>
+        </div>
+        <div class="row">
+          <label>Principal roles <small>(koma)</small><input formControlName="roles" placeholder="editor" /></label>
+          <label>Principal groups <small>(koma)</small><input formControlName="groups" placeholder="engineering" /></label>
+        </div>
+        <div class="row">
+          <label>Principal attr <small>(JSON)</small><input formControlName="principalAttr" placeholder='&#123;&quot;dept&quot;:&quot;eng&quot;&#125;' /></label>
+          <label>Resource attr <small>(JSON)</small><input formControlName="resourceAttr" placeholder='&#123;&quot;owner&quot;:&quot;alice&quot;&#125;' /></label>
+        </div>
+        @if (scenarios.length > 1) {
+          <button class="btn btn-del btn-sm" type="button" (click)="removeScenario($index)">✕ hapus skenario</button>
+        }
+      </div>
+    }
+    <button class="btn btn-ghost btn-sm" type="button" (click)="addScenario()">+ tambah skenario</button>
+
+    <div class="actions">
+      <button class="btn btn-run" type="button" (click)="runTest()" [disabled]="loading()">
+        {{ loading() ? '⏳ Menjalankan…' : '▶ Run Test' }}
+      </button>
+    </div>
+
+    @if (error()) { <p class="err">⚠ {{ error() }}</p> }
+
+    @if (result(); as res) {
+      @switch (res.kind) {
+        @case ('compile_error') {
+          <div class="banner bad">✕ Policy gagal compile — struktur/CEL tidak valid</div>
+          @for (e of (res.compileErrors || []); track $index) {
+            <div class="cerr">
+              <b>{{ e.error }}</b> <span class="muted">({{ e.file }}{{ e.line ? ':' + e.line : '' }})</span>
+              <div class="desc">{{ e.description }}</div>
+            </div>
+          }
+        }
+        @case ('error') {
+          <div class="banner bad">✕ Tidak bisa menjalankan cerbos</div>
+          <pre>{{ res.message }}</pre>
+          <p class="muted">Pastikan Docker jalan (image <code>ghcr.io/cerbos/cerbos</code>).</p>
+        }
+        @default {
+          <div class="banner" [class.ok]="res.ok" [class.bad]="!res.ok">
+            {{ res.ok ? '✓ Semua test lulus' : '✕ Ada test gagal' }}
+            @if (res.summary) { — {{ res.summary.passed }}/{{ res.summary.total }} lulus }
+          </div>
+          <table>
+            <thead><tr><th>Skenario</th><th>Action</th><th>Hasil</th><th>Detail</th></tr></thead>
+            <tbody>
+              @for (t of res.tests; track $index) {
+                <tr>
+                  <td>{{ t.test }}</td>
+                  <td><code>{{ t.action }}</code></td>
+                  <td><span class="badge" [class.ok]="t.result === 'PASSED'" [class.bad]="t.result === 'FAILED'">{{ t.result }}</span></td>
+                  <td class="muted">
+                    @if (t.result === 'PASSED') { {{ t.effect }} }
+                    @else { expected {{ t.expected }}, actual {{ t.actual }} }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        }
+      }
+    }
+  </section>
+</main>
