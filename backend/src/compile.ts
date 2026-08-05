@@ -39,7 +39,12 @@ function run(cmd: string, args: string[]): Promise<{ code: number; stdout: strin
 export async function compilePolicies(files: Record<string, string>): Promise<CompileOutcome> {
   const dir = await mkdtemp(join(tmpdir(), 'cerbos-'));
   try {
-    await Promise.all(Object.entries(files).map(([name, content]) => writeFile(join(dir, name), content)));
+    for (const [name, content] of Object.entries(files)) {
+      if (name.includes('/') || name.includes('\\') || name === '.' || name === '..') {
+        throw new Error('nama file compile tidak valid');
+      }
+      await writeFile(join(dir, name), content, 'utf8');
+    }
 
     let cmd: string, args: string[];
     if (RUNNER === 'binary') {

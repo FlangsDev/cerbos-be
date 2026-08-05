@@ -11,6 +11,7 @@ export interface GenerateResponse {
   derivedRolesYaml?: string;
   error?: string;
 }
+export interface ImportedForm { model: Model; resource: string; version?: string; scope?: string; baseRole?: string; rules: any[]; }
 
 export interface SaveResponse {
   ok: boolean;
@@ -57,6 +58,9 @@ export class CerbosService {
 
   generate(form: unknown): Promise<GenerateResponse> {
     return firstValueFrom(this.http.post<GenerateResponse>('/api/generate', form));
+  }
+  importYaml(yaml: string): Promise<ImportedForm> {
+    return firstValueFrom(this.http.post<ImportedForm>('/api/import', { yaml }));
   }
 
   save(form: unknown, folder = ''): Promise<SaveResponse> {

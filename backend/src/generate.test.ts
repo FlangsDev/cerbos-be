@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import YAML from 'yaml';
-import { generate, buildTestSuite, policyFileBase, type AnyForm } from './generate.ts';
+import { generate, buildTestSuite, policyFileBase, type AnyForm } from './generate';
 
 const parse = (y: string) => YAML.parse(y);
 
@@ -14,7 +14,7 @@ test('RBAC: roles static, no derived', () => {
   const p = parse(policyYaml);
   assert.equal(p.apiVersion, 'api.cerbos.dev/v1');
   assert.equal(p.resourcePolicy.resource, 'document');
-  assert.equal(p.resourcePolicy.version, 'default');
+  assert.equal(p.resourcePolicy.version, 'V.1.0.0');
   assert.deepEqual(p.resourcePolicy.rules[0].roles, ['editor']);
   assert.equal(p.resourcePolicy.importDerivedRoles, undefined);
   assert.equal(derivedRolesYaml, undefined);
@@ -86,6 +86,15 @@ test('GBAC: slug-colliding groups collapse to one derived role definition', () =
   const d = parse(generate(form).derivedRolesYaml!);
   const names = d.derivedRoles.definitions.map((x: any) => x.name);
   assert.deepEqual(names, ['group_hr_dept'], 'no duplicate derived-role names');
+});
+
+test('GBAC import detects derivedRoles before mapping them', () => {
+  const policy = parse(generate({
+    model: 'gbac', resource: 'document',
+    rules: [{ actions: ['view'], effect: 'EFFECT_ALLOW', groups: ['engineering'] }],
+  } as AnyForm).policyYaml);
+  const rule = policy.resourcePolicy.rules[0];
+  assert.ok(rule.derivedRoles?.length);
 });
 
 test('GBAC: group name with quote is escaped in CEL', () => {

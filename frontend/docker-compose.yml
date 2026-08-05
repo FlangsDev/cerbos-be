@@ -1,0 +1,15 @@
+services:
+  cerbos-generator-frontend:
+    build:
+      context: ./frontend
+    container_name: cerbos-generator-frontend
+    ports:
+      - "80:80"
+    restart: unless-stopped
+    networks:
+      - dockernet
+
+networks:
+  dockernet:
+    external: true
+    name: microservice_global_network

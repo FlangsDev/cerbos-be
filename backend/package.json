@@ -2,16 +2,28 @@
   "name": "cerbos-generator-backend",
   "version": "1.0.0",
   "private": true,
-  "type": "module",
   "description": "Backend: form -> Cerbos policy YAML + uji via `cerbos compile`",
   "scripts": {
-    "dev": "node --watch src/index.ts",
-    "start": "node src/index.ts",
-    "test": "node --test src/generate.test.ts"
+    "build": "nest build",
+    "dev": "nest start --watch",
+    "start": "node dist/main.js",
+    "test": "npm run build && node --test dist/generate.test.js dist/routes.test.js"
   },
   "dependencies": {
-    "cors": "^2.8.5",
+    "@nestjs/common": "^11.0.0",
+    "@nestjs/core": "^11.0.0",
+    "@nestjs/platform-express": "^11.0.0",
     "express": "^5.1.0",
-    "yaml": "^2.8.1"
+    "yaml": "^2.8.1",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2"
+  },
+  "devDependencies": {
+    "@nestjs/cli": "^11.0.0",
+    "@nestjs/schematics": "^11.0.0",
+    "@nestjs/testing": "^11.0.0",
+    "@types/express": "^5.0.1",
+    "@types/node": "^22.15.0",
+    "typescript": "^5.9.2"
   }
 }

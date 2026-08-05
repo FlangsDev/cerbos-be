@@ -6,10 +6,13 @@
       <span class="sub">Pilih model → susun → generate YAML → uji lewat <code>cerbos compile</code></span>
     </div>
   </div>
-  <span class="ver">v1</span>
+  <span class="ver">V.1.0.0</span>
 </header>
 
-@if (loading()) { <div class="loadbar"></div> }
+@if (loading()) { <div class="loadbar" role="progressbar" aria-label="Memproses" aria-busy="true"></div> }
+@if (loadingLabel()) { <p class="sr-status" aria-live="polite">{{ loadingLabel() }}</p> }
+@if (error()) { <div class="err top-error" role="alert" aria-live="assertive">⚠ {{ error() }}</div> }
+@if (notice()) { <div class="notice" role="status" aria-live="polite">✓ {{ notice() }}</div> }
 
 <main>
   <!-- 1. Pilih model -->
@@ -29,13 +32,14 @@
   <div class="grid">
     <!-- 2. Form policy (per model) -->
     <section class="block" [formGroup]="form">
-      <div class="stephead"><span class="stepnum">02</span><h2>Susun policy — <span class="hl">{{ model().toUpperCase() }}</span></h2></div>
+      <div class="stephead"><span class="stepnum">02</span><div><h2>Susun policy — <span class="hl">{{ model().toUpperCase() }}</span></h2><p class="hint">Isi identitas policy, lalu tambahkan aturan aksesnya.</p></div></div>
       <div class="row">
         <label>Resource
           <input formControlName="resource" placeholder="document" />
         </label>
         <label>Version
-          <input formControlName="version" placeholder="default" />
+          <input formControlName="version" placeholder="V.1.0.0" pattern="V\.\d+\.\d+\.\d+" />
+          <small>naikkan setiap ada perubahan policy</small>
         </label>
         <label>Scope <small>(opsional — nama project/tenant)</small>
           <input formControlName="scope" placeholder="acme.projectA" />
@@ -53,10 +57,18 @@
         <div class="rule" [formGroup]="$any(r)">
           <span class="rtag">RULE {{ $index + 1 }}</span>
           <div class="row">
-            <label>Actions <small>(pisah koma)</small>
-              <input formControlName="actions" placeholder="view, edit" />
-            </label>
-            <label>Effect
+            <div class="actions-field">
+              <label class="actions-label">Actions <small>Pilih satu atau beberapa aksi</small></label>
+              <div class="checks" role="group" aria-label="Actions">
+                @for (action of ['view', 'edit', 'create', 'delete', 'read', 'write', 'list', 'approve']; track action) {
+                  <label class="check">
+                    <input type="checkbox" [attr.aria-label]="action" [checked]="$any(r).get('actions').value.includes(action)" (change)="toggleAction($index, action, $event)" />
+                    <span>{{ action }}</span>
+                  </label>
+                }
+              </div>
+            </div>
+            <label class="effect-label">Effect
               <select formControlName="effect">
                 <option value="EFFECT_ALLOW">ALLOW</option>
                 <option value="EFFECT_DENY">DENY</option>
@@ -88,7 +100,8 @@
       <button class="btn btn-ghost btn-sm" type="button" (click)="addRule()">+ tambah rule</button>
 
       <div class="actions">
-        <button class="btn btn-primary" type="button" (click)="generate()" [disabled]="loading()">Generate YAML</button>
+      <button class="btn btn-primary" type="button" (click)="generate()" [disabled]="loading()">Generate YAML</button>
+      @if (rules.invalid && rules.touched) { <p class="field-error" role="alert">Pilih minimal satu action untuk setiap rule.</p> }
       </div>
     </section>
 
@@ -132,6 +145,10 @@
           <button class="btn btn-sm" type="button" (click)="refresh()">refresh</button>
         </span>
       </div>
+      <label class="import">Susun dari file YAML
+        <input type="file" accept=".yaml,.yml,text/yaml" (change)="importFile($event)" />
+      </label>
+      @if (selectedFile()) { <p class="muted">Sedang menyusun: <code>{{ selectedFile() }}</code></p> }
       @if (tree().length) {
         <ul class="tree">
           @for (n of tree(); track n.type + ':' + n.path) {
@@ -199,13 +216,12 @@
     }
     <button class="btn btn-ghost btn-sm" type="button" (click)="addScenario()">+ tambah skenario</button>
 
+    <p class="hint required-note">* Resource, version, action, dan field bertanda wajib harus diisi.</p>
     <div class="actions">
       <button class="btn btn-run" type="button" (click)="runTest()" [disabled]="loading()">
         {{ loading() ? '⏳ Menjalankan…' : '▶ Run Test' }}
       </button>
     </div>
-
-    @if (error()) { <p class="err">⚠ {{ error() }}</p> }
 
     @if (result(); as res) {
       @switch (res.kind) {

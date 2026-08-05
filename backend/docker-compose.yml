@@ -1,0 +1,24 @@
+services:
+  cerbos-generator-backend:
+    build:
+      context: ./backend
+    container_name: cerbos-generator-backend
+    environment:
+      POLICY_DIR: /policies
+      CERBOS_RUNNER: binary
+      CERBOS_TIMEOUT_MS: 60000
+      HOST: 0.0.0.0
+      PORT: 3000
+      ALLOWED_ORIGIN: ${ALLOWED_ORIGIN:-http://localhost}
+    volumes:
+      - /home/gmfadm/server-docker-config/cerbos/policies:/policies
+    expose:
+      - "3000"
+    restart: unless-stopped
+    networks:
+      - dockernet
+
+networks:
+  dockernet:
+    external: true
+    name: microservice_global_network

@@ -33,6 +33,14 @@ function req(v: unknown, msg: string): void {
       (Array.isArray(v) && v.length === 0)) throw new Error(msg);
 }
 
+export const DEFAULT_VERSION = 'V.1.0.0';
+
+function versionOf(value?: string): string {
+  const version = value?.trim() || DEFAULT_VERSION;
+  if (!/^V\.\d+\.\d+\.\d+$/.test(version)) throw new Error('version wajib berformat V.1.0.0');
+  return version;
+}
+
 function derivedRoleName(group: string): string { return 'group_' + slug(group); }
 
 // Escape a raw string for safe interpolation into a CEL double-quoted literal.
@@ -83,7 +91,7 @@ export function generate(form: AnyForm): GenerateResult {
   req(form.resource, 'resource wajib diisi');
   req(form.rules, 'minimal 1 rule');
 
-  const version = form.version;
+  const version = versionOf(form.version);
   const scope = form.scope;
   const finish = (policy: any, derived?: any): GenerateResult => ({
     policy,
